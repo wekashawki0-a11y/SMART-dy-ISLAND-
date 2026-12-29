@@ -194,10 +194,16 @@ public class IslandOverlayService extends Service {
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        applySettings();
-        return START_STICKY;
+public int onStartCommand(Intent intent, int flags, int startId) {
+    applySettings();
+
+    if (intent != null &&
+        "com.weka.island.TEST_ISLAND".equals(intent.getAction())) {
+        showNotification("DYNX\nDynamic Island is working!");
     }
+
+    return START_STICKY;
+}
 
     @Override
     public void onDestroy() {
