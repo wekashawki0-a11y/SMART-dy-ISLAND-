@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DYNX</string>
+    <string name="accessibility_service_description">يسمح لـ DYNX باكتشاف الانتقال بين التطبيقات.</string>
+</resources>

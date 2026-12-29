@@ -1,0 +1,226 @@
+package com.weka.island;
+
+import android.app.Service;
+import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.TextView;
+import android.animation.ValueAnimator;
+
+public class IslandOverlayService extends Service {
+
+    private WindowManager wm;
+    private TextView island;
+    private WindowManager.LayoutParams params;
+    private Handler handler = new Handler();
+    private BroadcastReceiver receiver;
+    private boolean added = false;
+    private int compactWidth, compactHeight, expandedWidth, expandedHeight;
+    private Runnable hideTask;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+
+        island = new TextView(this);
+        island.setText("DYNX");
+        island.setTextColor(Color.WHITE);
+        island.setTextSize(13);
+        island.setTypeface(Typeface.DEFAULT_BOLD);
+        island.setGravity(Gravity.CENTER);
+        island.setMaxLines(2);
+        island.setPadding(dp(14), dp(5), dp(14), dp(5));
+
+        params = new WindowManager.LayoutParams(
+            dp(145), dp(42),
+            Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        );
+
+        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+
+        try {
+            wm.addView(island, params);
+            added = true;
+            applySettings();
+            registerUpdates();
+        } catch (Exception e) {
+            stopSelf();
+        }
+    }
+
+    private void registerUpdates() {
+        receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!"com.weka.island.NOTIFICATION_UPDATE".equals(intent.getAction())) return;
+
+                String title = intent.getStringExtra("title");
+                String message = intent.getStringExtra("message");
+
+                if (title == null) title = "";
+                if (message == null) message = "";
+
+                String content = title;
+                if (!message.isEmpty()) content += "\n" + message;
+                if (content.trim().isEmpty()) content = "New notification";
+
+                showNotification(content);
+            }
+        };
+
+        IntentFilter filter = new IntentFilter("com.weka.island.NOTIFICATION_UPDATE");
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(receiver, filter);
+        }
+    }
+
+    private void showNotification(String content) {
+        if (!added || island == null) return;
+
+        SharedPreferences prefs = getSharedPreferences("DYNX_SETTINGS", MODE_PRIVATE);
+        String mode = prefs.getString("island_mode", "dynamic");
+        int duration = prefs.getInt("island_duration", 4);
+
+        if (hideTask != null) handler.removeCallbacks(hideTask);
+
+        island.setText(content);
+        island.setTextSize(12);
+        island.setVisibility(View.VISIBLE);
+
+        animateSize(expandedWidth, expandedHeight);
+
+        hideTask = () -> {
+            animateSize(compactWidth, compactHeight);
+
+            handler.postDelayed(() -> {
+                if (!"persistent".equals(mode)) {
+                    island.setVisibility(View.GONE);
+                } else {
+                    island.setText("DYNX");
+                    island.setTextSize(13);
+                }
+            }, 300);
+        };
+
+        handler.postDelayed(hideTask, duration * 1000L);
+    }
+
+    private void animateSize(int targetWidth, int targetHeight) {
+        if (!added || params == null) return;
+
+        int startWidth = params.width;
+        int startHeight = params.height;
+
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(300);
+        animator.setInterpolator(new DecelerateInterpolator());
+
+        animator.addUpdateListener(animation -> {
+            float fraction = (float) animation.getAnimatedValue();
+            params.width = startWidth + (int)((targetWidth - startWidth) * fraction);
+            params.height = startHeight + (int)((targetHeight - startHeight) * fraction);
+
+            try {
+                wm.updateViewLayout(island, params);
+            } catch (Exception ignored) {}
+        });
+
+        animator.start();
+    }
+
+    private void applySettings() {
+        if (!added) return;
+
+        SharedPreferences prefs = getSharedPreferences("DYNX_SETTINGS", MODE_PRIVATE);
+
+        compactWidth = dp(prefs.getInt("island_width", 145));
+        compactHeight = dp(prefs.getInt("island_height", 42));
+        int radius = prefs.getInt("island_radius", 30);
+        int x = prefs.getInt("island_x", 0);
+        int y = prefs.getInt("island_y", 8);
+
+        expandedWidth = Math.min(dp(320),
+            getResources().getDisplayMetrics().widthPixels - dp(32));
+        expandedHeight = dp(76);
+
+        params.width = compactWidth;
+        params.height = compactHeight;
+        params.x = dp(x);
+        params.y = dp(y);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.BLACK);
+        bg.setCornerRadius(dp(radius));
+        island.setBackground(bg);
+
+        String mode = prefs.getString("island_mode", "dynamic");
+        island.setVisibility("persistent".equals(mode) ? View.VISIBLE : View.GONE);
+
+        if ("persistent".equals(mode)) {
+            island.setText("DYNX");
+        }
+
+        try {
+            wm.updateViewLayout(island, params);
+        } catch (Exception ignored) {}
+    }
+
+    private int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        applySettings();
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        if (hideTask != null) handler.removeCallbacks(hideTask);
+
+        if (receiver != null) {
+            try {
+                unregisterReceiver(receiver);
+            } catch (Exception ignored) {}
+        }
+
+        if (added && island != null) {
+            try {
+                wm.removeView(island);
+            } catch (Exception ignored) {}
+            added = false;
+        }
+
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
