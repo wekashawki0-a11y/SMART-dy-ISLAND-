@@ -14,7 +14,7 @@ public class IslandSettingsActivity extends Activity {
     private SharedPreferences prefs;
     private LinearLayout root;
     private TextView preview;
-    private int width, height, radius, positionX, positionY, duration;
+    private int width, height, radius, positionX, positionY, duration, animationSpeed;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -28,6 +28,7 @@ public class IslandSettingsActivity extends Activity {
         positionX = prefs.getInt("island_x", 0);
         positionY = prefs.getInt("island_y", 8);
         duration = prefs.getInt("island_duration", 4);
+        animationSpeed = prefs.getInt("animation_speed", 650);
 
         buildScreen();
     }
@@ -101,19 +102,41 @@ public class IslandSettingsActivity extends Activity {
 
         root.addView(modes);
 
+        addHeading("ANIMATION CONTROL");
+        addDial("Animation Speed", 120, 1400, animationSpeed,
+            v -> animationSpeed = v);
+
+        Button previewAnimation = new Button(this);
+        previewAnimation.setText("Preview Animation");
+        previewAnimation.setAllCaps(false);
+        previewAnimation.setOnClickListener(v -> {
+            preview.animate().cancel();
+            preview.setAlpha(1f);
+            preview.setScaleX(1f);
+            preview.setScaleY(1f);
+            preview.animate()
+                .alpha(0.35f).scaleX(0.88f).scaleY(0.88f)
+                .setDuration(animationSpeed)
+                .withEndAction(() -> preview.animate()
+                    .alpha(1f).scaleX(1f).scaleY(1f)
+                    .setDuration(animationSpeed).start())
+                .start();
+        });
+        root.addView(previewAnimation);
+
         addHeading("SIZE & SHAPE");
-        addSlider("Width", 100, 300, width, v -> width = v);
-        addSlider("Height", 30, 100, height, v -> height = v);
-        addSlider("Corner Radius", 5, 60, radius, v -> radius = v);
+        addDial("Width", 100, 300, width, v -> width = v);
+        addDial("Height", 30, 100, height, v -> height = v);
+        addDial("Corner Radius", 5, 60, radius, v -> radius = v);
 
         addHeading("POSITION");
-        addSlider("Horizontal Position", -150, 150, positionX,
+        addDial("Horizontal Position", -150, 150, positionX,
             v -> positionX = v);
-        addSlider("Vertical Position", 0, 120, positionY,
+        addDial("Vertical Position", 0, 120, positionY,
             v -> positionY = v);
 
         addHeading("DISPLAY TIME");
-        addSlider("Duration (seconds)", 1, 15, duration,
+        addDial("Duration (seconds)", 1, 15, duration,
             v -> duration = v);
 
         Button save = new Button(this);
@@ -127,6 +150,7 @@ public class IslandSettingsActivity extends Activity {
                 .putInt("island_x", positionX)
                 .putInt("island_y", positionY)
                 .putInt("island_duration", duration)
+                .putInt("animation_speed", animationSpeed)
                 .apply();
 
             if (android.provider.Settings.canDrawOverlays(this)) {
@@ -158,34 +182,44 @@ public class IslandSettingsActivity extends Activity {
         root.addView(heading);
     }
 
-    private void addSlider(String label, int min, int max,
-                           int initial, OnValueChanged callback) {
-        TextView name = text(label, 13, Color.LTGRAY);
+    private void addDial(String label, int min, int max,
+                         int initial, OnValueChanged callback) {
+        TextView name = text(label, 14, Color.WHITE);
+        name.setTypeface(null, 1);
         root.addView(name);
 
-        SeekBar seek = new SeekBar(this);
-        seek.setMax(max - min);
-        seek.setProgress(Math.max(0, Math.min(max - min, initial - min)));
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        row.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView value = text(String.valueOf(initial), 12, Color.WHITE);
-        root.addView(value);
-        root.addView(seek);
+        Button minus = new Button(this);
+        minus.setText("-");
+        minus.setTextSize(22);
 
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar bar, int progress,
-                                          boolean fromUser) {
-                int result = min + progress;
-                value.setText(String.valueOf(result));
-                callback.changed(result);
-                updatePreview();
-                applyLiveSettings();
-            }
+        RotaryDialView dial = new RotaryDialView(this);
+        LinearLayout.LayoutParams dialParams =
+            new LinearLayout.LayoutParams(dp(170), dp(170));
+        dialParams.setMargins(dp(8), dp(8), dp(8), dp(8));
 
-            public void onStartTrackingTouch(SeekBar bar) {}
-            public void onStopTrackingTouch(SeekBar bar) {}
+        Button plus = new Button(this);
+        plus.setText("+");
+        plus.setTextSize(22);
+
+        dial.configure(min, max, initial, value -> {
+            callback.changed(value);
+            applyLiveSettings();
+            updatePreview();
         });
-    }
 
+        minus.setOnClickListener(v -> dial.changeBy(-1));
+        plus.setOnClickListener(v -> dial.changeBy(1));
+
+        row.addView(minus, new LinearLayout.LayoutParams(dp(54), dp(54)));
+        row.addView(dial, dialParams);
+        row.addView(plus, new LinearLayout.LayoutParams(dp(54), dp(54)));
+
+        root.addView(row);
+    }
 
     private void applyLiveSettings() {
         prefs.edit()
@@ -195,6 +229,7 @@ public class IslandSettingsActivity extends Activity {
             .putInt("island_x", positionX)
             .putInt("island_y", positionY)
             .putInt("island_duration", duration)
+            .putInt("animation_speed", animationSpeed)
             .apply();
 
         if (android.provider.Settings.canDrawOverlays(this)) {

@@ -28,8 +28,11 @@ public class IslandOverlayService extends Service {
     private Handler handler = new Handler();
     private BroadcastReceiver receiver;
     private boolean added = false;
+    private android.app.PendingIntent notificationIntent;
+    private String notificationPackage;
     private int compactWidth, compactHeight, expandedWidth, expandedHeight;
     private Runnable hideTask;
+    private ValueAnimator sizeAnimator;
 
     @Override
     public void onCreate() {
@@ -38,12 +41,13 @@ public class IslandOverlayService extends Service {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         island = new TextView(this);
-        island.setText("DYNX");
+        island.setText("");
         island.setTextColor(Color.WHITE);
         island.setTextSize(13);
         island.setTypeface(Typeface.DEFAULT_BOLD);
         island.setGravity(Gravity.CENTER);
         island.setMaxLines(2);
+        island.setOnClickListener(v -> openNotificationTarget());
         island.setPadding(dp(14), dp(5), dp(14), dp(5));
 
         params = new WindowManager.LayoutParams(
@@ -75,6 +79,9 @@ public class IslandOverlayService extends Service {
             public void onReceive(Context context, Intent intent) {
                 if (!"com.weka.island.NOTIFICATION_UPDATE".equals(intent.getAction())) return;
 
+                notificationPackage = intent.getStringExtra("package");
+                notificationIntent = intent.getParcelableExtra("content_intent");
+
                 String title = intent.getStringExtra("title");
                 String message = intent.getStringExtra("message");
 
@@ -98,58 +105,122 @@ public class IslandOverlayService extends Service {
         }
     }
 
+
+    private void openNotificationTarget() {
+        try {
+            if (notificationIntent != null) {
+                notificationIntent.send();
+                return;
+            }
+
+            if (notificationPackage != null) {
+                Intent launch = getPackageManager()
+                    .getLaunchIntentForPackage(notificationPackage);
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(launch);
+                }
+            }
+        } catch (android.app.PendingIntent.CanceledException ignored) {
+        } catch (Exception ignored) {
+        }
+    }
+
     private void showNotification(String content) {
         if (!added || island == null) return;
 
-        SharedPreferences prefs = getSharedPreferences("DYNX_SETTINGS", MODE_PRIVATE);
+        SharedPreferences prefs =
+            getSharedPreferences("DYNX_SETTINGS", MODE_PRIVATE);
+
         String mode = prefs.getString("island_mode", "dynamic");
         int duration = prefs.getInt("island_duration", 4);
 
-        if (hideTask != null) handler.removeCallbacks(hideTask);
+        if (hideTask != null) {
+            handler.removeCallbacks(hideTask);
+        }
 
+        island.animate().cancel();
+        island.setAlpha(0f);
+        island.setScaleX(0.88f);
+        island.setScaleY(0.88f);
         island.setText(content);
         island.setTextSize(12);
         island.setVisibility(View.VISIBLE);
 
         animateSize(expandedWidth, expandedHeight);
 
+        ValueAnimator entrance = ValueAnimator.ofFloat(0f, 1f, 0.72f, 1f);
+        entrance.setDuration(getAnimationDuration());
+        entrance.setInterpolator(
+            new android.view.animation.DecelerateInterpolator()
+        );
+
+        entrance.addUpdateListener(animation -> {
+            if (island == null) return;
+            float value = (float) animation.getAnimatedValue();
+            island.setAlpha(value);
+            float scale = 0.88f + (0.12f * value);
+            island.setScaleX(scale);
+            island.setScaleY(scale);
+        });
+
+        entrance.start();
+
         hideTask = () -> {
             animateSize(compactWidth, compactHeight);
 
-            handler.postDelayed(() -> {
-                if (!"persistent".equals(mode)) {
-                    island.setVisibility(View.GONE);
-                } else {
-                    island.setText("DYNX");
+            if ("persistent".equals(mode)) {
+                island.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(getAnimationDuration())
+                    .start();
+
+                handler.postDelayed(() -> {
+                    island.setText("");
                     island.setTextSize(13);
-                }
-            }, 300);
+                }, 400);
+            } else {
+                island.animate()
+                    .alpha(0f)
+                    .scaleX(0.88f)
+                    .scaleY(0.88f)
+                    .setDuration(getAnimationDuration())
+                    .withEndAction(() -> {
+                        island.setVisibility(View.GONE);
+                        island.setAlpha(1f);
+                        island.setScaleX(1f);
+                        island.setScaleY(1f);
+                    })
+                    .start();
+            }
         };
 
         handler.postDelayed(hideTask, duration * 1000L);
     }
 
-    private void animateSize(int targetWidth, int targetHeight) {
-        if (!added || params == null) return;
+    private long getAnimationDuration() {
+        int speed = getSharedPreferences("DYNX_SETTINGS", MODE_PRIVATE)
+            .getInt("animation_speed", 650);
+        return Math.max(120, Math.min(1400, speed));
+    }
 
+    private void animateSize(int targetWidth, int targetHeight) {
+        if (!added || params == null || island == null) return;
+        if (sizeAnimator != null) sizeAnimator.cancel();
         int startWidth = params.width;
         int startHeight = params.height;
-
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(300);
-        animator.setInterpolator(new DecelerateInterpolator());
-
-        animator.addUpdateListener(animation -> {
-            float fraction = (float) animation.getAnimatedValue();
-            params.width = startWidth + (int)((targetWidth - startWidth) * fraction);
-            params.height = startHeight + (int)((targetHeight - startHeight) * fraction);
-
-            try {
-                wm.updateViewLayout(island, params);
-            } catch (Exception ignored) {}
+        sizeAnimator = ValueAnimator.ofFloat(0f, 1f);
+        sizeAnimator.setDuration(getAnimationDuration());
+        sizeAnimator.setInterpolator(new android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f));
+        sizeAnimator.addUpdateListener(animation -> {
+            float f = (float) animation.getAnimatedValue();
+            params.width = startWidth + Math.round((targetWidth - startWidth) * f);
+            params.height = startHeight + Math.round((targetHeight - startHeight) * f);
+            try { wm.updateViewLayout(island, params); } catch (Exception ignored) {}
         });
-
-        animator.start();
+        sizeAnimator.start();
     }
 
     private void applySettings() {
@@ -181,7 +252,7 @@ public class IslandOverlayService extends Service {
         island.setVisibility("persistent".equals(mode) ? View.VISIBLE : View.GONE);
 
         if ("persistent".equals(mode)) {
-            island.setText("DYNX");
+            island.setText("");
         }
 
         try {
