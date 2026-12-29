@@ -1,0 +1,47 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.weka.island"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="35" />
+10
+11    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+11-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:3:5-77
+11-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:3:22-75
+12    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+12-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:4:5-76
+12-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:4:22-74
+13
+14    <application
+14-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:6:5-20:19
+15        android:allowBackup="true"
+15-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:7:9-35
+16        android:debuggable="true"
+17        android:extractNativeLibs="false"
+18        android:label="WEKA ISLAND"
+18-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:8:9-36
+19        android:theme="@android:style/Theme.Material.Light.NoActionBar" >
+19-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:9:9-72
+20        <activity
+20-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:11:9-18:20
+21            android:name="com.weka.island.MainActivity"
+21-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:12:13-41
+22            android:exported="true" >
+22-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:13:13-36
+23            <intent-filter>
+23-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:14:13-17:29
+24                <action android:name="android.intent.action.MAIN" />
+24-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:15:17-68
+24-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:15:25-66
+25
+26                <category android:name="android.intent.category.LAUNCHER" />
+26-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:16:17-76
+26-->/workspaces/SMART-dy-ISLAND-/app/src/main/AndroidManifest.xml:16:27-74
+27            </intent-filter>
+28        </activity>
+29    </application>
+30
+31</manifest>

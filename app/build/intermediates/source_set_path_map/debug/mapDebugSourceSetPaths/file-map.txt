@@ -1,0 +1,7 @@
+com.weka.island.app-pngs-0 /workspaces/SMART-dy-ISLAND-/app/build/generated/res/pngs/debug
+com.weka.island.app-resValues-1 /workspaces/SMART-dy-ISLAND-/app/build/generated/res/resValues/debug
+com.weka.island.app-packageDebugResources-2 /workspaces/SMART-dy-ISLAND-/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.weka.island.app-packageDebugResources-3 /workspaces/SMART-dy-ISLAND-/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.weka.island.app-debug-4 /workspaces/SMART-dy-ISLAND-/app/build/intermediates/merged_res/debug/mergeDebugResources
+com.weka.island.app-debug-5 /workspaces/SMART-dy-ISLAND-/app/src/debug/res
+com.weka.island.app-main-6 /workspaces/SMART-dy-ISLAND-/app/src/main/res
